@@ -96,6 +96,50 @@ class DashboardImpactTests(TestCase):
         self.assertContains(response, 'of your pickups completed')
 
 
+class AdminDashboardTests(TestCase):
+    def test_dashboard_metrics_link_to_relevant_admin_lists(self):
+        admin_user = User.objects.create_superuser(
+            username='dashboard-admin',
+            email='dashboard-admin@example.com',
+            password='test-password',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            reverse('admin:accounts_user_changelist') + '?role__exact=donor',
+        )
+        self.assertContains(
+            response,
+            reverse('admin:accounts_user_changelist') + '?role__exact=receiver',
+        )
+        self.assertContains(
+            response,
+            reverse('admin:donations_fooddonation_changelist') + '?status__exact=posted',
+        )
+        self.assertContains(
+            response,
+            reverse('admin:requests_app_donationrequest_changelist') + '?status__exact=pending',
+        )
+        self.assertContains(response, 'Donation and request activity')
+        self.assertContains(response, 'Review pending requests')
+
+    def test_dashboard_remains_superuser_only(self):
+        user = User.objects.create_user(
+            username='regular-dashboard-user',
+            password='test-password',
+            role='donor',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('admin_dashboard'))
+
+        self.assertRedirects(response, reverse('dashboard'))
+
+
 class HomepageOrganizationSectionTests(TestCase):
     def test_homepage_explains_shared_organization_workspaces(self):
         response = self.client.get(reverse('home'))

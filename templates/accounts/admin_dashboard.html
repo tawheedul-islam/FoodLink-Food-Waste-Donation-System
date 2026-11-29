@@ -1,63 +1,98 @@
 {% extends 'base.html' %}
 {% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-<h3 class="text-success mb-4">📊 Admin Dashboard</h3>
+<header class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <div>
+        <p class="text-success text-uppercase small fw-semibold mb-1">Administration</p>
+        <h1 class="h3 mb-1">Dashboard</h1>
+        <p class="text-muted mb-0">A quick overview of FoodLink activity. Select a metric to manage its records.</p>
+    </div>
+    <a href="{% url 'admin:index' %}" class="btn btn-outline-success flex-shrink-0">
+        <i class="bi bi-gear me-1" aria-hidden="true"></i>Open Django Admin
+    </a>
+</header>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-success">{{ total_users }}</h2>
-            <p class="mb-0">Total Users</p>
+<section aria-labelledby="people-heading" class="mb-4">
+    <h2 id="people-heading" class="h5 mb-3">Community</h2>
+    <div class="row g-3">
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:accounts_user_changelist' %}" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-dark">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Total users</p>
+                    <p class="h2 fw-bold mb-1">{{ total_users }}</p>
+                    <span class="small text-success">Manage users <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:accounts_user_changelist' %}?role__exact=donor" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-primary">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Donors</p>
+                    <p class="h2 fw-bold text-primary mb-1">{{ total_donors }}</p>
+                    <span class="small text-success">View donors <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:accounts_user_changelist' %}?role__exact=receiver" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-info">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Receivers</p>
+                    <p class="h2 fw-bold text-info mb-1">{{ total_receivers }}</p>
+                    <span class="small text-success">View receivers <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:donations_fooddonation_changelist' %}" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-warning">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">All donations</p>
+                    <p class="h2 fw-bold text-dark mb-1">{{ total_donations }}</p>
+                    <span class="small text-success">Manage donations <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-primary">{{ total_donors }}</h2>
-            <p class="mb-0">Donors</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-info">{{ total_receivers }}</h2>
-            <p class="mb-0">Receivers</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-warning">{{ total_donations }}</h2>
-            <p class="mb-0">Total Donations</p>
-        </div>
-    </div>
-</div>
+</section>
 
-<div class="row g-3">
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-secondary">{{ posted_donations }}</h2>
-            <p class="mb-0">Currently Posted</p>
+<section aria-labelledby="activity-heading" class="mb-4">
+    <h2 id="activity-heading" class="h5 mb-3">Donation and request activity</h2>
+    <div class="row g-3">
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:donations_fooddonation_changelist' %}?status__exact=posted" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-secondary">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Currently posted</p>
+                    <p class="h2 fw-bold text-secondary mb-1">{{ posted_donations }}</p>
+                    <span class="small text-success">View posted donations <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:donations_fooddonation_changelist' %}?status__exact=completed" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-success">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Completed donations</p>
+                    <p class="h2 fw-bold text-success mb-1">{{ completed_donations }}</p>
+                    <span class="small text-success">View completed donations <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:requests_app_donationrequest_changelist' %}" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-dark">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Total requests</p>
+                    <p class="h2 fw-bold mb-1">{{ total_requests }}</p>
+                    <span class="small text-success">Manage requests <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a href="{% url 'admin:requests_app_donationrequest_changelist' %}?status__exact=pending" class="card h-100 shadow-sm text-decoration-none text-reset border-start border-4 border-danger">
+                <div class="card-body">
+                    <p class="text-muted small fw-semibold mb-2">Pending requests</p>
+                    <p class="h2 fw-bold text-danger mb-1">{{ pending_requests }}</p>
+                    <span class="small text-success">Review pending requests <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </div>
+            </a>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-success">{{ completed_donations }}</h2>
-            <p class="mb-0">Completed Donations</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-dark">{{ total_requests }}</h2>
-            <p class="mb-0">Total Requests</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm text-center p-3">
-            <h2 class="text-danger">{{ pending_requests }}</h2>
-            <p class="mb-0">Pending Requests</p>
-        </div>
-    </div>
-</div>
-
-<div class="mt-4">
-    <a href="/admin/" class="btn btn-outline-success">Go to Django Admin Panel</a>
-</div>
+</section>
 {% endblock %}
