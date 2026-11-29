@@ -7,3 +7,6 @@ class FoodDonationAdmin(admin.ModelAdmin):
     list_filter = ('status', 'category', 'created_at')
     search_fields = ('food_name', 'pickup_location', 'donor__username')
     ordering = ('-created_at',)
+    date_hierarchy = 'created_at'
+    list_select_related = ('donor', 'organization')
+    list_per_page = 50

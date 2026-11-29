@@ -9,12 +9,20 @@ from .models import (
     VerificationRequest,
 )
 
+admin.site.site_header = 'FoodLink Administration'
+admin.site.site_title = 'FoodLink Admin'
+admin.site.index_title = 'FoodLink platform overview'
+admin.site.index_template = 'accounts/admin_index.html'
+
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
     list_display = ('username', 'email', 'role', 'is_verified', 'phone_number', 'is_active', 'date_joined')
     list_filter = ('role', 'is_verified', 'is_active', 'date_joined')
     search_fields = ('username', 'email', 'phone_number')
     ordering = ('-date_joined',)
+    date_hierarchy = 'date_joined'
+    list_per_page = 50
     readonly_fields = ('verified_at',)
 
     def save_model(self, request, obj, form, change):
@@ -39,6 +47,8 @@ class VerificationRequestAdmin(admin.ModelAdmin):
     )
     list_filter = ('status', 'organization_type', 'requested_at')
     search_fields = ('organization_name', 'user__username', 'user__email')
+    list_select_related = ('user', 'reviewed_by')
+    list_per_page = 50
     readonly_fields = ('status', 'requested_at', 'reviewed_at', 'reviewed_by')
     actions = ('approve_requests', 'decline_requests')
 
@@ -77,6 +87,8 @@ class OrganizationAdmin(admin.ModelAdmin):
     list_display = ('name', 'role', 'created_by', 'created_at')
     list_filter = ('role', 'created_at')
     search_fields = ('name', 'created_by__username')
+    list_select_related = ('created_by',)
+    list_per_page = 50
     inlines = (OrganizationMembershipInline,)
 
 
@@ -85,3 +97,5 @@ class OrganizationInvitationAdmin(admin.ModelAdmin):
     list_display = ('organization', 'invited_user', 'invited_by', 'status', 'created_at')
     list_filter = ('status', 'created_at')
     search_fields = ('organization__name', 'invited_user__username', 'invited_by__username')
+    list_select_related = ('organization', 'invited_user', 'invited_by')
+    list_per_page = 50

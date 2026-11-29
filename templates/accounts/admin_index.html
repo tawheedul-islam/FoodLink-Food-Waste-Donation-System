@@ -1,0 +1,18 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="module" aria-labelledby="foodlink-admin-heading">
+    <h2 id="foodlink-admin-heading">FoodLink operations</h2>
+    <p>Review donation activity, coordinate pickups, and manage community accounts.</p>
+    <ul class="object-tools" aria-label="{% translate 'Priority admin tasks' %}">
+        {% if perms.requests_app.view_donationrequest %}
+        <li><a href="{% url 'admin:requests_app_donationrequest_changelist' %}?status__exact=pending" class="viewlink">Review pending pickup requests</a></li>
+        {% endif %}
+        {% if perms.accounts.view_verificationrequest %}
+        <li><a href="{% url 'admin:accounts_verificationrequest_changelist' %}?status__exact=pending" class="viewlink">Review organization verification</a></li>
+        {% endif %}
+    </ul>
+</div>
+{{ block.super }}
+{% endblock %}

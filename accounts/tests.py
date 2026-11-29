@@ -140,6 +140,54 @@ class AdminDashboardTests(TestCase):
         self.assertRedirects(response, reverse('dashboard'))
 
 
+class BuiltInAdminExperienceTests(TestCase):
+    def test_admin_home_is_branded_and_surfaces_review_queues(self):
+        admin_user = User.objects.create_superuser(
+            username='foodlink-admin',
+            email='foodlink-admin@example.com',
+            password='test-password',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse('admin:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'FoodLink Administration')
+        self.assertContains(response, 'FoodLink platform overview')
+        self.assertContains(response, 'FoodLink operations')
+        self.assertContains(response, 'Review pending pickup requests')
+        self.assertContains(response, 'Review organization verification')
+        self.assertContains(response, 'People &amp; organizations')
+        self.assertContains(response, 'Pickup coordination')
+        self.assertContains(
+            response,
+            reverse('admin:requests_app_donationrequest_changelist') + '?status__exact=pending',
+        )
+
+    def test_registered_admin_lists_load_with_searchable_filters(self):
+        admin_user = User.objects.create_superuser(
+            username='foodlink-list-admin',
+            email='foodlink-list-admin@example.com',
+            password='test-password',
+        )
+        self.client.force_login(admin_user)
+        changelists = (
+            'admin:accounts_user_changelist',
+            'admin:accounts_verificationrequest_changelist',
+            'admin:accounts_organization_changelist',
+            'admin:accounts_organizationinvitation_changelist',
+            'admin:donations_fooddonation_changelist',
+            'admin:requests_app_donationrequest_changelist',
+            'admin:requests_app_notification_changelist',
+            'admin:requests_app_rating_changelist',
+        )
+
+        for changelist in changelists:
+            with self.subTest(changelist=changelist):
+                response = self.client.get(reverse(changelist))
+                self.assertEqual(response.status_code, 200)
+
+
 class HomepageOrganizationSectionTests(TestCase):
     def test_homepage_explains_shared_organization_workspaces(self):
         response = self.client.get(reverse('home'))
