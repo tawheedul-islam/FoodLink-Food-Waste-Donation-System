@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Request details - {{ req.donation.food_name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3 mb-4">
+    <div>
+        <a href="{% url 'my_requests' %}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to My Requests
+        </a>
+        <h1 class="h3 text-success mt-2 mb-1">{{ req.donation.food_name }}</h1>
+        <p class="text-muted mb-0">Request details and donation information</p>
+    </div>
+    {% if req.status == 'pending' %}
+        <span class="badge text-bg-warning">Awaiting donor response</span>
+    {% elif req.status == 'accepted' %}
+        <span class="badge text-bg-success">Accepted</span>
+    {% elif req.status == 'rejected' %}
+        <span class="badge text-bg-danger">Declined</span>
+    {% elif req.status == 'completed' %}
+        <span class="badge text-bg-primary">Donor marked complete</span>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="card shadow-sm h-100" aria-labelledby="donation-details-heading">
+            {% if req.donation.image %}
+                <img src="{{ req.donation.image.url }}" class="card-img-top" alt="{{ req.donation.food_name }}" style="max-height: 360px; object-fit: cover;">
+            {% endif %}
+            <div class="card-body p-4">
+                <h2 id="donation-details-heading" class="h5 mb-3">Donation details</h2>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge text-bg-secondary">{{ req.donation.get_category_display }}</span>
+                    <span class="badge text-bg-light border text-dark">{{ req.donation.quantity }}</span>
+                </div>
+                <p><strong>Description:</strong><br>{{ req.donation.description|default:"No description provided."|linebreaksbr }}</p>
+                <p><strong>Pickup location:</strong><br><i class="bi bi-geo-alt text-success me-1" aria-hidden="true"></i>{{ req.donation.pickup_location }}</p>
+                <p><strong>Expires:</strong><br>{{ req.donation.expiry_time|date:"D, d M Y, H:i" }}</p>
+                {% if req.donation.pickup_window_start and req.donation.pickup_window_end %}
+                    <p><strong>Donor pickup availability:</strong><br>{{ req.donation.pickup_window_start|date:"D, d M Y, H:i" }} – {{ req.donation.pickup_window_end|date:"D, d M Y, H:i" }}</p>
+                {% endif %}
+
+                <section class="food-safety-panel rounded-3 p-3 my-4" aria-labelledby="food-safety-heading">
+                    <h3 id="food-safety-heading" class="h6 fw-bold mb-3"><i class="bi bi-shield-check text-success me-2" aria-hidden="true"></i>Food safety &amp; handling</h3>
+                    <p class="mb-2"><strong>Allergens:</strong><br>{% if req.donation.allergen_info %}{{ req.donation.allergen_info|linebreaksbr }}{% else %}<span class="text-warning-emphasis">Not provided. Contact the donor if you have allergy concerns.</span>{% endif %}</p>
+                    {% if req.donation.storage_instructions %}
+                        <p class="mb-2"><strong>Storage &amp; preparation:</strong><br>{{ req.donation.storage_instructions|linebreaksbr }}</p>
+                    {% endif %}
+                    {% if req.donation.packaging_info %}
+                        <p class="mb-0"><strong>Packaging:</strong><br>{{ req.donation.packaging_info|linebreaksbr }}</p>
+                    {% endif %}
+                    <p class="small text-muted mb-0 mt-3">Food information is provided by the donor. Confirm dietary and allergy concerns before consuming.</p>
+                </section>
+
+                <div class="donor-profile-summary rounded-3 p-3">
+                    {% if req.donation.organization %}
+                        <strong>Donor organization:</strong> {{ req.donation.organization.name }}
+                        <div class="small text-muted">Posted by {{ req.donation.donor.username }}</div>
+                    {% else %}
+                        <strong>Donor:</strong> {{ req.donation.donor.get_full_name|default:req.donation.donor.username }}
+                        <div class="small text-muted">{{ req.donation.donor.username }}</div>
+                    {% endif %}
+                    {% include 'accounts/_verified_badge.html' with profile_user=req.donation.donor %}
+                    <div class="small text-muted mt-2">
+                        {{ req.donor_completed_donations }} completed donation{{ req.donor_completed_donations|pluralize }}
+                        {% if req.donor_rating_count %}
+                            <span class="ms-2"><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> {{ req.donor_average_rating|floatformat:1 }} from {{ req.donor_rating_count }} review{{ req.donor_rating_count|pluralize }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        <section class="card shadow-sm mb-4" aria-labelledby="request-summary-heading">
+            <div class="card-body p-4">
+                <h2 id="request-summary-heading" class="h5 mb-3">Your request</h2>
+                {% if req.receiver_organization %}
+                    <p><strong>Requested for:</strong><br>{{ req.receiver_organization.name }}</p>
+                {% endif %}
+                <p><strong>Requested on:</strong><br>{{ req.request_date|date:"D, d M Y, H:i" }}</p>
+                {% if req.pickup_time %}
+                    <p><strong>{% if req.status == 'accepted' or req.status == 'completed' %}Confirmed pickup time{% else %}Proposed pickup time{% endif %}:</strong><br><i class="bi bi-calendar-event text-success me-1" aria-hidden="true"></i>{{ req.pickup_time|date:"D, d M Y, H:i" }}</p>
+                {% endif %}
+                {% include 'requests_app/_request_timeline.html' %}
+
+                {% if req.status == 'pending' %}
+                    <a href="{% url 'cancel_request' req.pk %}" class="btn btn-outline-danger btn-sm">Cancel request</a>
+                {% elif req.status == 'accepted' %}
+                    <div class="pickup-summary rounded-3 p-3">
+                        <strong><i class="bi bi-check-circle text-success me-1" aria-hidden="true"></i>Pickup confirmed</strong>
+                        <p class="mb-0 mt-2">Meet the donor at the pickup location at the confirmed time above.</p>
+                    </div>
+                {% elif req.status == 'completed' %}
+                    {% if req.receipt %}
+                        <p class="small text-success"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Receipt confirmed</p>
+                        <a href="{% url 'donation_receipt' req.pk %}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download donation receipt</a>
+                    {% else %}
+                        <p class="small text-muted">Confirm receipt to create your donation receipt.</p>
+                        <form method="post" action="{% url 'confirm_receipt' req.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Confirm I received it</button>
+                        </form>
+                    {% endif %}
+                    {% if req.rating %}
+                        <small class="text-muted d-block mt-3">You rated the donor: {{ req.rating.score }} ★</small>
+                    {% else %}
+                        <a href="{% url 'rate_donation' req.pk %}" class="btn btn-outline-warning btn-sm mt-3">Rate donor</a>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

@@ -125,6 +125,25 @@ def my_requests(request):
     ).order_by('-request_date')
     return render(request, 'requests_app/my_requests.html', {'requests': reqs})
 
+
+@login_required
+def receiver_request_detail(request, pk):
+    if request.user.role != 'receiver':
+        messages.error(request, 'Only receivers can view their request details.')
+        return redirect('my_requests')
+
+    pickup_request = get_object_or_404(
+        requests_with_trust_signals().filter(
+            Q(receiver=request.user)
+            | Q(receiver_organization__memberships__user=request.user)
+        ).distinct(),
+        pk=pk,
+    )
+    return render(request, 'requests_app/request_detail.html', {
+        'req': pickup_request,
+    })
+
+
 @login_required
 def incoming_requests(request):
     if request.user.role != 'donor':

@@ -189,6 +189,107 @@ class PickupSchedulingTests(TestCase):
         response = self.client.get(reverse('my_requests'))
         self.assertContains(response, 'Fresh produce')
         self.assertContains(response, 'Community Shelter')
+        self.assertContains(
+            response,
+            reverse('receiver_request_detail', args=[request.pk]),
+        )
+
+        response = self.client.get(
+            reverse('receiver_request_detail', args=[request.pk]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Food safety &amp; handling')
+        self.assertContains(response, 'Proposed pickup time')
+
+    def test_receiver_can_view_pending_and_completed_request_details(self):
+        self.donation.description = 'Fresh vegetables from the community garden.'
+        self.donation.allergen_info = 'Contains no declared allergens.'
+        self.donation.storage_instructions = 'Keep refrigerated.'
+        self.donation.packaging_info = 'Packed in reusable boxes.'
+        self.donation.save(update_fields=[
+            'description',
+            'allergen_info',
+            'storage_instructions',
+            'packaging_info',
+        ])
+        pending_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+            pickup_time=self.pickup_start + timedelta(hours=2),
+        )
+
+        listing = self.client.get(reverse('my_requests'))
+        self.assertContains(
+            listing,
+            reverse('receiver_request_detail', args=[pending_request.pk]),
+        )
+        detail = self.client.get(
+            reverse('receiver_request_detail', args=[pending_request.pk]),
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, 'Fresh vegetables from the community garden.')
+        self.assertContains(detail, 'Contains no declared allergens.')
+        self.assertContains(detail, 'Keep refrigerated.')
+        self.assertContains(detail, 'Packed in reusable boxes.')
+        self.assertContains(detail, 'Awaiting donor response')
+
+        completed_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+            status='completed',
+            completed_at=timezone.now(),
+        )
+        self.client.post(reverse('confirm_receipt', args=[completed_request.pk]))
+        detail = self.client.get(
+            reverse('receiver_request_detail', args=[completed_request.pk]),
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, 'Donor marked complete')
+        self.assertContains(detail, 'Download donation receipt')
+
+    def test_request_details_are_limited_to_receivers_and_their_workspaces(self):
+        donation_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+        )
+        detail_url = reverse('receiver_request_detail', args=[donation_request.pk])
+        outsider = User.objects.create_user(
+            username='request-detail-outsider',
+            password='test-password',
+            role='receiver',
+        )
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(detail_url).status_code, 404)
+
+        self.client.force_login(self.donor)
+        response = self.client.get(detail_url)
+        self.assertRedirects(response, reverse('my_requests'))
+
+        receiver_teammate = User.objects.create_user(
+            username='request-detail-teammate',
+            password='test-password',
+            role='receiver',
+        )
+        organization = Organization.objects.create(
+            name='Request detail workspace',
+            role='receiver',
+            created_by=self.receiver,
+        )
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=self.receiver,
+            role=OrganizationMembership.ROLE_OWNER,
+        )
+        OrganizationMembership.objects.create(
+            organization=organization,
+            user=receiver_teammate,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        donation_request.receiver_organization = organization
+        donation_request.save(update_fields=['receiver_organization'])
+
+        self.client.force_login(receiver_teammate)
+        self.assertEqual(self.client.get(detail_url).status_code, 200)
 
     def test_receiver_cannot_submit_request_for_donor_workspace(self):
         organization = Organization.objects.create(

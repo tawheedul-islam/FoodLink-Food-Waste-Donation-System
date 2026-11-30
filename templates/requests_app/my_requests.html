@@ -9,6 +9,9 @@
         <div class="card shadow-sm h-100">
             <div class="card-body">
                 <h5 class="card-title">{{ req.donation.food_name }}</h5>
+                <a href="{% url 'receiver_request_detail' req.pk %}" class="btn btn-outline-success btn-sm mb-3">
+                    <i class="bi bi-eye me-1" aria-hidden="true"></i>View details
+                </a>
                 {% if req.receiver_organization %}<p class="small text-muted mb-1"><i class="bi bi-building me-1" aria-hidden="true"></i>Requested on behalf of {{ req.receiver_organization.name }}</p>{% endif %}
                 <p class="mb-1"><strong>Donor:</strong> {% if req.donation.organization %}{{ req.donation.organization.name }} <span class="small text-muted">(posted by {{ req.donation.donor.username }})</span>{% else %}{{ req.donation.donor.username }}{% endif %}</p>
                 {% include 'requests_app/_user_trust.html' with trust_user=req.donation.donor trust_completed_count=req.donor_completed_donations trust_average_rating=req.donor_average_rating trust_rating_count=req.donor_rating_count %}
