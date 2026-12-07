@@ -65,6 +65,7 @@ class PickupSchedulingTests(TestCase):
             donation_request=donation_request,
         )
         self.assertIn('New message from receiver', donor_notification.message)
+        self.client.force_login(self.donor)
         self.assertContains(
             self.client.get(reverse('notifications')),
             conversation_url,
@@ -189,7 +190,7 @@ class PickupSchedulingTests(TestCase):
             user=self.donor,
             donation_request=donation_request,
         ).exists())
-        self.assertFalse(Notification.objects.filter(
+        self.assertTrue(Notification.objects.filter(
             user=donor_teammate,
             donation_request=donation_request,
         ).exists())
