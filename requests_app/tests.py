@@ -123,6 +123,11 @@ class PickupSchedulingTests(TestCase):
         )
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(conversation_url).status_code, 404)
+        self.assertEqual(
+            self.client.post(conversation_url, {'body': 'Unauthorized message'}).status_code,
+            404,
+        )
+        self.assertFalse(RequestMessage.objects.exists())
 
         donor_teammate = User.objects.create_user(
             username='conversation-donor-teammate',
