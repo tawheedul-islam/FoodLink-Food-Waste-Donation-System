@@ -1,13 +1,3 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from django.db.models import Avg, Count, Q
-from django.utils import timezone
-from donations.models import FoodDonation
-from .forms import PickupRequestForm, RatingForm, RequestMessageForm
-from .models import DonationRequest, Notification, Rating, RequestMessage
-
-
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -27,8 +17,8 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 from accounts.models import OrganizationMembership
 from donations.models import FoodDonation
-from .forms import PickupRequestForm, RatingForm
-from .models import DonationRequest, DonationReceipt, Notification, Rating
+from .forms import PickupRequestForm, RatingForm, RequestMessageForm
+from .models import DonationRequest, DonationReceipt, Notification
 
 
 def _request_access_filter(user):

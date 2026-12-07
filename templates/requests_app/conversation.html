@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Conversation - {{ pickup_request.donation.food_name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3 mb-4">
+    <div>
+        {% if user.role == 'receiver' %}
+            <a href="{% url 'receiver_request_detail' pickup_request.pk %}" class="small text-decoration-none">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to request details
+            </a>
+        {% else %}
+            <a href="{% url 'incoming_requests' %}" class="small text-decoration-none">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Incoming Requests
+            </a>
+        {% endif %}
+        <h1 class="h3 text-success mt-2 mb-1">Conversation</h1>
+        <p class="text-muted mb-0">
+            {{ pickup_request.donation.food_name }}
+            {% if user.role == 'donor' %}
+                · Receiver: {{ pickup_request.receiver.get_full_name|default:pickup_request.receiver.username }}
+            {% else %}
+                · Donor: {% if pickup_request.donation.organization %}{{ pickup_request.donation.organization.name }}{% else %}{{ pickup_request.donation.donor.get_full_name|default:pickup_request.donation.donor.username }}{% endif %}
+            {% endif %}
+        </p>
+    </div>
+    {% if pickup_request.status == 'pending' %}
+        <span class="badge text-bg-warning">Awaiting donor response</span>
+    {% elif pickup_request.status == 'accepted' %}
+        <span class="badge text-bg-success">Pickup accepted</span>
+    {% elif pickup_request.status == 'completed' %}
+        <span class="badge text-bg-primary">Completed</span>
+    {% elif pickup_request.status == 'rejected' %}
+        <span class="badge text-bg-secondary">Request declined</span>
+    {% endif %}
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9 col-xl-8">
+        <section class="card shadow-sm" aria-labelledby="conversation-heading">
+            <div class="card-header bg-body py-3">
+                <h2 id="conversation-heading" class="h6 mb-0">Messages about this request</h2>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <div class="list-group list-group-flush mb-4" aria-live="polite">
+                    {% for message in conversation_messages %}
+                        <article class="list-group-item px-0 py-3">
+                            <div class="d-flex justify-content-between align-items-baseline gap-3 mb-1">
+                                <strong>{{ message.sender.get_full_name|default:message.sender.username }}</strong>
+                                <time class="small text-muted text-end" datetime="{{ message.sent_at|date:'c' }}">{{ message.sent_at|date:"d M Y, H:i" }}</time>
+                            </div>
+                            <p class="mb-0 text-break">{{ message.body|linebreaksbr }}</p>
+                        </article>
+                    {% empty %}
+                        <div class="text-center rounded-3 bg-body-secondary p-4">
+                            <i class="bi bi-chat-dots text-success fs-3" aria-hidden="true"></i>
+                            <p class="fw-semibold mt-2 mb-1">No messages yet</p>
+                            <p class="small text-muted mb-0">Send a message to coordinate the pickup or ask a question.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <label for="{{ form.body.id_for_label }}" class="form-label fw-semibold">Write a message</label>
+                    {{ form.body }}
+                    {% if form.body.errors %}
+                        <div class="invalid-feedback d-block">{{ form.body.errors|join:", " }}</div>
+                    {% endif %}
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mt-2">
+                        <small class="text-muted">Up to 2,000 characters. Keep personal contact details private.</small>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-send me-1" aria-hidden="true"></i>Send message
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

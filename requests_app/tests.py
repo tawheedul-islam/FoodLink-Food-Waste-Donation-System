@@ -7,7 +7,7 @@ from django.utils import timezone
 from accounts.models import User
 from accounts.models import Organization, OrganizationMembership
 from donations.models import FoodDonation
-from .models import DonationReceipt, DonationRequest, Notification
+from .models import DonationReceipt, DonationRequest, Notification, RequestMessage
 
 
 class PickupSchedulingTests(TestCase):
@@ -39,6 +39,179 @@ class PickupSchedulingTests(TestCase):
 
     def pickup_time_input(self, value):
         return timezone.localtime(value).strftime('%Y-%m-%dT%H:%M')
+
+    def test_request_participants_can_exchange_messages_and_notify_each_other(self):
+        donation_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+        )
+        conversation_url = reverse('request_conversation', args=[donation_request.pk])
+
+        receiver_page = self.client.get(conversation_url)
+        self.assertEqual(receiver_page.status_code, 200)
+        self.assertContains(receiver_page, 'No messages yet')
+        self.assertContains(
+            self.client.get(reverse('my_requests')),
+            reverse('request_conversation', args=[donation_request.pk]),
+        )
+
+        response = self.client.post(conversation_url, {'body': '  What time should I arrive?  '})
+        self.assertRedirects(response, conversation_url)
+        message = RequestMessage.objects.get(donation_request=donation_request)
+        self.assertEqual(message.sender, self.receiver)
+        self.assertEqual(message.body, 'What time should I arrive?')
+        donor_notification = Notification.objects.get(
+            user=self.donor,
+            donation_request=donation_request,
+        )
+        self.assertIn('New message from receiver', donor_notification.message)
+        self.assertContains(
+            self.client.get(reverse('notifications')),
+            conversation_url,
+        )
+
+        self.client.force_login(self.donor)
+        self.assertContains(
+            self.client.get(reverse('incoming_requests')),
+            conversation_url,
+        )
+        donor_page = self.client.get(conversation_url)
+        self.assertContains(donor_page, 'What time should I arrive?')
+        self.assertContains(donor_page, 'receiver')
+
+        response = self.client.post(conversation_url, {'body': 'I will be there at 3 PM.'})
+        self.assertRedirects(response, conversation_url)
+        message.refresh_from_db()
+        self.assertEqual(RequestMessage.objects.filter(donation_request=donation_request).count(), 2)
+        receiver_notification = Notification.objects.get(
+            user=self.receiver,
+            donation_request=donation_request,
+        )
+        self.assertIn('New message from donor', receiver_notification.message)
+
+    def test_request_messages_reject_blank_or_overlong_text_and_escape_html(self):
+        donation_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+        )
+        conversation_url = reverse('request_conversation', args=[donation_request.pk])
+
+        for body in ('   ', 'x' * 2001):
+            with self.subTest(body_length=len(body)):
+                response = self.client.post(conversation_url, {'body': body})
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(RequestMessage.objects.exists())
+
+        response = self.client.post(conversation_url, {'body': '<script>alert(1)</script>'})
+        self.assertRedirects(response, conversation_url)
+        page = self.client.get(conversation_url)
+        self.assertContains(page, '&lt;script&gt;alert(1)&lt;/script&gt;')
+        self.assertNotContains(page, '<script>alert(1)</script>')
+
+    def test_conversation_access_is_limited_to_request_parties_and_workspaces(self):
+        donation_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+        )
+        conversation_url = reverse('request_conversation', args=[donation_request.pk])
+
+        outsider = User.objects.create_user(
+            username='conversation-outsider',
+            password='test-password',
+            role='receiver',
+        )
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(conversation_url).status_code, 404)
+
+        donor_teammate = User.objects.create_user(
+            username='conversation-donor-teammate',
+            password='test-password',
+            role='donor',
+        )
+        donor_organization = Organization.objects.create(
+            name='Conversation donor team',
+            role='donor',
+            created_by=self.donor,
+        )
+        OrganizationMembership.objects.create(
+            organization=donor_organization,
+            user=self.donor,
+            role=OrganizationMembership.ROLE_OWNER,
+        )
+        OrganizationMembership.objects.create(
+            organization=donor_organization,
+            user=donor_teammate,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        self.donation.organization = donor_organization
+        self.donation.save(update_fields=['organization'])
+
+        self.client.force_login(donor_teammate)
+        self.assertEqual(self.client.get(conversation_url).status_code, 200)
+        self.client.post(conversation_url, {'body': 'Workspace donor message'})
+        self.assertTrue(Notification.objects.filter(
+            user=self.receiver,
+            donation_request=donation_request,
+        ).exists())
+        self.assertFalse(Notification.objects.filter(
+            user=self.donor,
+            donation_request=donation_request,
+        ).exists())
+
+        self.client.force_login(self.receiver)
+        receiver_teammate = User.objects.create_user(
+            username='conversation-receiver-teammate',
+            password='test-password',
+            role='receiver',
+        )
+        receiver_organization = Organization.objects.create(
+            name='Conversation receiver team',
+            role='receiver',
+            created_by=self.receiver,
+        )
+        OrganizationMembership.objects.create(
+            organization=receiver_organization,
+            user=self.receiver,
+            role=OrganizationMembership.ROLE_OWNER,
+        )
+        OrganizationMembership.objects.create(
+            organization=receiver_organization,
+            user=receiver_teammate,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        donation_request.receiver_organization = receiver_organization
+        donation_request.save(update_fields=['receiver_organization'])
+
+        self.client.force_login(receiver_teammate)
+        self.assertEqual(self.client.get(conversation_url).status_code, 200)
+        self.client.post(conversation_url, {'body': 'Workspace receiver message'})
+        self.assertTrue(Notification.objects.filter(
+            user=self.donor,
+            donation_request=donation_request,
+        ).exists())
+        self.assertFalse(Notification.objects.filter(
+            user=donor_teammate,
+            donation_request=donation_request,
+        ).exists())
+
+    def test_other_roles_cannot_start_conversations(self):
+        donation_request = DonationRequest.objects.create(
+            donation=self.donation,
+            receiver=self.receiver,
+        )
+        admin_user = User.objects.create_user(
+            username='conversation-admin',
+            password='test-password',
+            role='admin',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(
+            reverse('request_conversation', args=[donation_request.pk]),
+        )
+
+        self.assertRedirects(response, reverse('dashboard'))
+        self.assertFalse(RequestMessage.objects.exists())
 
     def test_receiver_proposes_pickup_time_and_donor_confirms(self):
         pickup_time = self.pickup_start + timedelta(hours=2)
