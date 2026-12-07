@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 from accounts.models import Organization, OrganizationMembership
-from .models import Rating
+from .models import Rating, RequestMessage
 from donations.models import FoodDonation
 
 
@@ -62,4 +62,18 @@ class RatingForm(forms.ModelForm):
                 attrs={'class': 'form-select'}
             ),
             'comment': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Optional feedback about this donation...'}),
+        }
+
+
+class RequestMessageForm(forms.ModelForm):
+    class Meta:
+        model = RequestMessage
+        fields = ['body']
+        widgets = {
+            'body': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'maxlength': 2000,
+                'placeholder': 'Write a message about pickup or this donation...',
+            }),
         }

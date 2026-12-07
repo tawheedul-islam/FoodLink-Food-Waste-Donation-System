@@ -33,6 +33,27 @@ class DonationRequest(models.Model):
         return f"{self.receiver.username} → {self.donation.food_name} ({self.status})"
 
 
+class RequestMessage(models.Model):
+    donation_request = models.ForeignKey(
+        DonationRequest,
+        on_delete=models.CASCADE,
+        related_name='messages',
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='request_messages',
+    )
+    body = models.TextField(max_length=2000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('sent_at', 'pk')
+
+    def __str__(self):
+        return f"Message from {self.sender.username} for request {self.donation_request_id}"
+
+
 class DonationReceipt(models.Model):
     donation_request = models.OneToOneField(
         DonationRequest,
@@ -61,6 +82,13 @@ class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
     message = models.CharField(max_length=255)
     donation = models.ForeignKey('donations.FoodDonation', on_delete=models.CASCADE, null=True, blank=True)
+    donation_request = models.ForeignKey(
+        DonationRequest,
+        on_delete=models.SET_NULL,
+        related_name='notifications',
+        null=True,
+        blank=True,
+    )
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

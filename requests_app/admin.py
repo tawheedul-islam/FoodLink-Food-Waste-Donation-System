@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DonationRequest, Notification, Rating
+from .models import DonationRequest, Notification, Rating, RequestMessage
 
 
 @admin.register(DonationRequest)
@@ -27,3 +27,19 @@ class RatingAdmin(admin.ModelAdmin):
     search_fields = ('rated_by__username', 'rated_user__username', 'comment')
     list_select_related = ('rated_by', 'rated_user', 'donation_request')
     list_per_page = 50
+
+
+@admin.register(RequestMessage)
+class RequestMessageAdmin(admin.ModelAdmin):
+    list_display = ('donation_request', 'sender', 'sent_at')
+    list_filter = ('sent_at',)
+    search_fields = ('body', 'sender__username', 'donation_request__donation__food_name')
+    list_select_related = ('donation_request', 'sender')
+    readonly_fields = ('donation_request', 'sender', 'body', 'sent_at')
+    list_per_page = 50
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

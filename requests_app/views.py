@@ -4,8 +4,8 @@ from django.contrib import messages
 from django.db.models import Avg, Count, Q
 from django.utils import timezone
 from donations.models import FoodDonation
-from .forms import PickupRequestForm, RatingForm
-from .models import DonationRequest, Notification, Rating
+from .forms import PickupRequestForm, RatingForm, RequestMessageForm
+from .models import DonationRequest, Notification, Rating, RequestMessage
 
 
 from io import BytesIO
@@ -43,6 +43,25 @@ def _request_access_filter(user):
             | Q(receiver_organization__memberships__user=user)
         )
     return Q(pk__in=[])
+
+
+def _request_side_user_ids(pickup_request, role):
+    if role == 'donor':
+        user_ids = {pickup_request.donation.donor_id}
+        organization_id = pickup_request.donation.organization_id
+    elif role == 'receiver':
+        user_ids = {pickup_request.receiver_id}
+        organization_id = pickup_request.receiver_organization_id
+    else:
+        return set()
+
+    if organization_id:
+        user_ids.update(
+            OrganizationMembership.objects.filter(
+                organization_id=organization_id,
+            ).values_list('user_id', flat=True)
+        )
+    return user_ids
 
 
 def requests_with_trust_signals():
@@ -141,6 +160,58 @@ def receiver_request_detail(request, pk):
     )
     return render(request, 'requests_app/request_detail.html', {
         'req': pickup_request,
+    })
+
+
+@login_required
+def request_conversation(request, pk):
+    if request.user.role not in {'donor', 'receiver'}:
+        messages.error(request, 'Only donation participants can use request conversations.')
+        return redirect('dashboard')
+
+    pickup_request = get_object_or_404(
+        DonationRequest.objects.select_related(
+            'receiver',
+            'receiver_organization',
+            'donation',
+            'donation__donor',
+            'donation__organization',
+        ).filter(_request_access_filter(request.user)).distinct(),
+        pk=pk,
+    )
+    form = RequestMessageForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        message = form.save(commit=False)
+        message.donation_request = pickup_request
+        message.sender = request.user
+
+        recipient_role = 'receiver' if request.user.role == 'donor' else 'donor'
+        recipient_ids = _request_side_user_ids(pickup_request, recipient_role)
+        recipient_ids.discard(request.user.pk)
+
+        with transaction.atomic():
+            message.save()
+            Notification.objects.bulk_create([
+                Notification(
+                    user_id=user_id,
+                    message=(
+                        f"New message from {request.user.username} about "
+                        f"'{pickup_request.donation.food_name}'."
+                    ),
+                    donation=pickup_request.donation,
+                    donation_request=pickup_request,
+                )
+                for user_id in recipient_ids
+            ])
+
+        messages.success(request, 'Your message was sent.')
+        return redirect('request_conversation', pk=pickup_request.pk)
+
+    conversation_messages = pickup_request.messages.select_related('sender').all()
+    return render(request, 'requests_app/conversation.html', {
+        'pickup_request': pickup_request,
+        'conversation_messages': conversation_messages,
+        'form': form,
     })
 
 
