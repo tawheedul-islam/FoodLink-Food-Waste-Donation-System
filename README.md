@@ -1,4 +1,4 @@
-# 🍽️ FoodLink - Food Waste Donation System
+#  FoodLink - Food Waste Donation System
 
 A web-based platform connecting surplus food donors (restaurants, hotels, households) with receivers (NGOs, shelters, volunteer organizations) to reduce food waste.
 
